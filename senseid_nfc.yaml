@@ -12,7 +12,7 @@ types:
                 magnitude_short: T
                 unit_long: Celsius
                 unit_short: C
-                type: uint16
+                type: int16
                 transform: linear
                 coefficients: [0, 0.01]
               - magnitude: Humidity
