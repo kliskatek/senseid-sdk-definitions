@@ -51,6 +51,14 @@ itself, are no longer described. `min_fw_version` (top level, 2) makes the parse
 refuse to decode any beacon with a lower `fw_version`: the tag is reported with
 its type name and `data=None`.
 
+A type can also have `data_def_versions`, a mapping `fw_version: data_def`:
+the parser uses the layout of the beacon's version if it is there, and
+`data_def` otherwise. `EVAL-SBLE-ACC` (0x02) uses it: version 2 is the raw
+register at ±2 g of the boards whose IN100 was burned before 17-Dec-2026, and
+version 3 carries X, Y and Z in mg, whatever the full scale (±16 g by default).
+The version byte comes from the IN100 configuration, which is burned (OTP), so
+a format change in the MSPM0 firmware needs a new version and a new burn.
+
 Family-specific fields used by `senseid_senseread.yaml` and
 `senseid_farsens.yaml`:
 
