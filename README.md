@@ -59,6 +59,10 @@ version 3 carries X, Y and Z in mg, whatever the full scale (±16 g by default).
 The version byte comes from the IN100 configuration, which is burned (OTP), so
 a format change in the MSPM0 firmware needs a new version and a new burn.
 
+The YAML is also compiled into the SenseBLE Android app (`senseble-app`), which
+has its own parser: in `senseid_ble.yaml`, use only the types and transforms the
+app knows (`BLE_APP_TYPES` and `BLE_APP_TRANSFORMS` in the Python SDK).
+
 Family-specific fields used by `senseid_senseread.yaml` and
 `senseid_farsens.yaml`:
 
@@ -83,8 +87,31 @@ Family-specific fields used by `senseid_senseread.yaml` and
 | `magnitude` / `magnitude_short` | `str` | Long and short human name |
 | `unit_long` / `unit_short` | `str` | Unit name and symbol |
 | `type` | `uint16` \| `int16` \| `float` | Raw size and signedness in the payload (little-endian) |
-| `transform` | `none` \| `linear` \| `thermistor-beta` | How to turn the raw value into a calibrated reading |
+| `transform` | `none` \| `linear` \| `thermistor-beta` \| `thermistor-table` | How to turn the raw value into a calibrated reading |
 | `coefficients` | `list[float]` | Parameters of the transform |
+
+### Transforms
+
+- `none`: the raw value as it is.
+- `linear`: `c0 + c1 * raw`. Coefficients `[c0, c1]`.
+- `thermistor-beta`: the beta equation, `1/T = 1/T0 + ln(R/R0)/beta`. Coefficients `[beta, R0, T0 in °C]`.
+- `thermistor-table`: the R-T table of the probe. Coefficients `[T first in °C, step in °C, R0, R1, ... Rn]`:
+  `Ri` is the resistance in ohms at `T first + i * step`, strictly decreasing (NTC), at least two of them. Between
+  two points `1/T` is linear in `ln R` (the beta equation through those two points), so the result is the table's
+  own value at every point. Beyond either end, the end segment carries on the same way.
+
+In both thermistor transforms the raw value is the 12-bit ADC code of a half bridge with 10 kΩ on top
+(`R = 10000 * raw / (4095 - raw)`; 4095 means no probe and 0 or less a shorted probe), or the resistance in ohms
+when the channel `type` is `float` (Farsens).
+
+The CTN of the three families (`EVAL-SID-CTN`, `EVAL-SREAD-CTN` and `EVAL-SBLE-CTN`, type `0x06`) uses
+`thermistor-table` with the R-T table of its probe, the Eaton NRG1104F3950B1F (datasheet ELX1225, column NRG104
+3950, from −40 to 105 °C), since SDK 2.0 (17-Dec-2026). Up to SDK 1.x it was `thermistor-beta` with
+`[3950, 10000, 25]`. That is still the formula of the datasheets, for whoever turns the code into degrees on their
+own, but it is up to 2.1 °C away from the probe's table at −30 °C (0.5 °C at 0 °C, 0.8 °C at 105 °C; 0 at 25 and
+50 °C). A Steinhart–Hart fit to the table was tried and left out: with three terms it is still 0.3 °C away from
+the table between −30 and 105 °C, because the table does not follow any smooth curve that closely between 70 and
+85 °C.
 
 ## License
 
